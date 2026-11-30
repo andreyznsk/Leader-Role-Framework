@@ -1,0 +1,83 @@
+[
+  {
+    "schemaVersion": 2,
+    "eventId": "fixture-1",
+    "eventType": "SESSION_START",
+    "sessionId": "fixture-session",
+    "sequence": 1,
+    "timestamp": "2026-11-28T10:15:00+07:00",
+    "payload": {
+      "agentType": "fixture",
+      "project": "sample",
+      "workspaceId": "opaque",
+      "heartbeatSupported": true
+    }
+  },
+  {
+    "schemaVersion": 1,
+    "eventId": "fixture-2",
+    "eventType": "TASK_START",
+    "sessionId": "fixture-session",
+    "sequence": 2,
+    "timestamp": "2026-11-28T10:15:00+07:00",
+    "payload": {
+      "prompt": "Verify build"
+    },
+    "runId": null
+  },
+  {
+    "schemaVersion": 1,
+    "eventId": "fixture-3",
+    "eventType": "TASK_PROGRESS",
+    "sessionId": "fixture-session",
+    "sequence": 3,
+    "timestamp": "2026-11-28T10:15:00+07:00",
+    "payload": {
+      "lastActivity": "x",
+      "rawOutput": "x"
+    },
+    "runId": "fixture-run"
+  },
+  {
+    "schemaVersion": 1,
+    "eventId": "fixture-1",
+    "eventType": "SESSION_START",
+    "sessionId": "fixture-session",
+    "sequence": 1,
+    "timestamp": "2026-11-28T10:15:00",
+    "payload": {
+      "agentType": "fixture",
+      "project": "sample",
+      "workspaceId": "opaque",
+      "heartbeatSupported": true
+    }
+  },
+  {
+    "schemaVersion": 1,
+    "eventId": "fixture-1",
+    "eventType": "SESSION_START",
+    "sessionId": "fixture-session",
+    "sequence": 0,
+    "timestamp": "2026-11-28T10:15:00+07:00",
+    "payload": {
+      "agentType": "fixture",
+      "project": "sample",
+      "workspaceId": "opaque",
+      "heartbeatSupported": true
+    }
+  },
+  {
+    "schemaVersion": 1,
+    "eventId": "fixture-1",
+    "eventType": "OTHER",
+    "sessionId": "fixture-session",
+    "sequence": 1,
+    "timestamp": "2026-11-28T10:15:00+07:00",
+    "payload": {
+      "agentType": "fixture",
+      "project": "sample",
+      "workspaceId": "opaque",
+      "heartbeatSupported": true
+    }
+  }
+]
