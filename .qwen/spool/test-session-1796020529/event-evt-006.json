@@ -1,0 +1,11 @@
+{
+    "schemaVersion": 1,
+    "eventId": "evt-006",
+    "eventType": "HEARTBEAT",
+    "sessionId": "test-session-1796020529",
+    "timestamp": "2026-11-30T13:35:34+07:00",
+    "payload": {
+        "liveness": true,
+        "lastRunId": "run-001"
+    }
+}

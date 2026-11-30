@@ -1,0 +1,12 @@
+{
+    "schemaVersion": 1,
+    "eventId": "evt-007",
+    "eventType": "SESSION_END",
+    "sessionId": "test-session-1796020529",
+    "timestamp": "2026-11-30T13:35:35+07:00",
+    "payload": {
+        "outcome": "success",
+        "totalEvents": 7,
+        "durationSeconds": 7
+    }
+}
