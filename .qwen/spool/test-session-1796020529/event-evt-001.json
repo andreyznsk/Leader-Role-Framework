@@ -1,0 +1,12 @@
+{
+    "schemaVersion": 1,
+    "eventId": "evt-001",
+    "eventType": "SESSION_START",
+    "sessionId": "test-session-1796020529",
+    "timestamp": "2026-11-30T13:35:29+07:00",
+    "payload": {
+        "agentType": "qwen-code",
+        "project": "CODEX Leader Role Framework",
+        "workspaceId": "test-workspace"
+    }
+}
