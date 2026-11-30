@@ -1,4 +1,5 @@
 # CR-ARCH-009: Universal Agent Hooks Installer
+**GitHub Issue:** [#97](https://github.com/andreyznsk/Leader-Role-Framework/issues/97)
 **Дата:** 2026-11-30
 **Статус:** Approved
 **Сервис:** ARCH / Agent integrations
