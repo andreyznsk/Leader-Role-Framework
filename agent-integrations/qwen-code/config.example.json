@@ -1,0 +1,9 @@
+{
+  "hooks": {
+    "SessionStart": [{"hooks": [{"type": "command", "command": "/absolute/path/agent-reporter.py qwen", "timeout": 1500}]}],
+    "UserPromptSubmit": [{"hooks": [{"type": "command", "command": "/absolute/path/agent-reporter.py qwen", "timeout": 1500}]}],
+    "PostToolUse": [{"hooks": [{"type": "command", "command": "/absolute/path/agent-reporter.py qwen", "timeout": 1500}]}],
+    "Stop": [{"hooks": [{"type": "command", "command": "/absolute/path/agent-reporter.py qwen", "timeout": 1500}]}],
+    "SessionEnd": [{"hooks": [{"type": "command", "command": "/absolute/path/agent-reporter.py qwen", "timeout": 1500}]}]
+  }
+}
