@@ -11,7 +11,6 @@ from urllib.parse import urlencode, urlsplit
 import uuid
 
 BASE = urlsplit(os.environ.get("AMC_BASE", "http://127.0.0.1:18083"))
-TOKEN = os.environ["AMC_TOKEN"]
 PREFIX = os.environ.get("AMC_TEST_ID", "amc-e2e-" + uuid.uuid4().hex)
 PATH = "/api/agents"
 
@@ -19,8 +18,6 @@ PATH = "/api/agents"
 def request(path, expected=200, *, method="GET", body=None, raw=None, auth=False, headers=None):
     connection = http.client.HTTPConnection(BASE.hostname, BASE.port, timeout=5)
     outgoing = dict(headers or {})
-    if auth:
-        outgoing["Authorization"] = "Bearer " + TOKEN
     if body is not None or raw is not None:
         outgoing["Content-Type"] = "application/json"
     try:
@@ -74,7 +71,7 @@ def review(index):
 def exercise():
     print("Fixture marker:", PREFIX, flush=True)
     initial = start(0)
-    send(initial, 401, auth=False)
+    send(initial, 200, auth=False)
     send({**initial, "schemaVersion": 2}, 400)
     send({**initial, "timestamp": "2026-11-28T10:15:00"}, 400)
     request(PATH + "/events", 413, method="POST", raw=b" " * 65537, auth=True)

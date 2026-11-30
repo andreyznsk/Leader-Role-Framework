@@ -125,6 +125,7 @@ LeaderOS — система из трёх Java-сервисов + общей б�
 - Управление инцидентами (P1/P2/P3) и рисками, карточки людей и хронологические заметки
 - Capture Bot: `POST /api/capture` сохраняет сырую заметку без интерпретации; scheduler по cron классифицирует пакетно в Intake items
 - **Global Search** (`/ui/search`) — PostgreSQL FTS по operational-слоям + RAG search по знаниям, с переходом сразу в edit-flow найденной сущности
+- **Agent Mission Control** (`/ui/agents`) — статусы и история запусков агентов; настройка Qwen описана в [agent-integrations/README.md](agent-integrations/README.md). Приём событий не требует токена: ограничьте доступ к порту сервиса доверенной сетью.
 - **Agent Workspace** (`/ui/agent-workspace`) — Chat и Console режимы работы с агентом (WebSocket-консоль, аудит запусков)
 - Usage Statistics (`/ui/stats`) — вопросы к агенту, RAG search, задачи, captures, оценка сэкономленного времени
 - Control Plane (`/ui/settings`) — единая точка настройки всех plugin-сервисов (mail, rag) через proxy, включая live-редактирование промптов без рестарта

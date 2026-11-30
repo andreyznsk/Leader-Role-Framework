@@ -56,7 +56,7 @@ class ReporterTest(unittest.TestCase):
 
             def do_POST(self):
                 frame = self.rfile.read(int(self.headers["Content-Length"]))
-                requests.append((json.loads(frame), self.headers["Authorization"]))
+                requests.append((json.loads(frame), self.headers.get("Authorization")))
                 self.send_response(503 if len(requests) == 1 else 200)
                 self.end_headers()
 
@@ -68,16 +68,16 @@ class ReporterTest(unittest.TestCase):
             thread.start()
             endpoint = f"http://127.0.0.1:{receiver.server_port}/api/agents/events"
             try:
-                reporter.flush(self.directory, self.db, endpoint, "fixture-token")
+                reporter.flush(self.directory, self.db, endpoint)
                 self.assertEqual(queued, self.pending())
                 with self.db:
                     self.db.execute("UPDATE pending SET due=0")
-                reporter.flush(self.directory, self.db, endpoint, "fixture-token")
+                reporter.flush(self.directory, self.db, endpoint)
             finally:
                 receiver.shutdown()
                 thread.join()
         self.assertEqual(self.pending(), [])
-        self.assertEqual(requests, [(frame, "Bearer fixture-token") for frame in [queued[0], *queued]])
+        self.assertEqual(requests, [(frame, None) for frame in [queued[0], *queued]])
 
 
 if __name__ == "__main__":

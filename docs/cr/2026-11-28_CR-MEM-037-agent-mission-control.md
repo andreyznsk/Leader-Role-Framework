@@ -27,6 +27,8 @@ Normative detail in RFC. No change to AgentClient interface. Existing operationa
 - [ ] Unauthorized/invalid/oversize requests rejected; HTML injection escaped, no raw secrets logged; no operational writes bypass Intake.
 - [ ] Qwen actual hook smoke verifies start -> UI -> result or honest unknown; document IDEA limitations.
 - [ ] Existing Agent Workspace, Today, MCP and Intake regression checks pass; E2E report committed.
+## Принятое изменение требований
+По запросу пользователя endpoint приёма событий работает без токена; доступ к порту ограничивается окружением развёртывания. Пользователь подтвердил работу дашборда и локального Qwen. Оставшиеся ограничения и непройденные проверки указаны в [отчёте](../../test-runner/reports/TEST-REPORT-2026-11-30-CR-MEM-037.md).
 ## Workflow
 Use feature/MEM-037-2026-11-28. Implement protocol/fixtures first with ARCH-008, then backend, UI, real adapter smoke. Read local instructions, use e2e-test-runner, keep separate commits. After user verification reconcile all relevant RFC/ARCHITECTURE/README, update registry and statuses per workflow; open PR referencing both issues, close on successful merge, never mark Implemented prematurely.
 ## Out of scope

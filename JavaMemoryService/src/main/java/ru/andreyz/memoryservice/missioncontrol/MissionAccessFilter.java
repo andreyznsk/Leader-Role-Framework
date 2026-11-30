@@ -4,7 +4,6 @@ import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -16,8 +15,6 @@ import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
 import java.util.Set;
 import java.util.regex.Pattern;
 
@@ -46,8 +43,7 @@ class MissionAccessFilter implements WebMvcConfigurer {
     private static final Set<String> LOCAL_ADDRESSES = Set.of("127.0.0.1", "::1", "0:0:0:0:0:0:0:1");
 
     @Bean
-    FilterRegistrationBean<OncePerRequestFilter> missionAccess(
-            @Value("${app.mission-control.reporter-token:}") String token) {
+    FilterRegistrationBean<OncePerRequestFilter> missionAccess() {
         OncePerRequestFilter filter = new OncePerRequestFilter() {
             @Override
             protected void doFilterInternal(HttpServletRequest req, HttpServletResponse res, FilterChain chain)
@@ -56,11 +52,6 @@ class MissionAccessFilter implements WebMvcConfigurer {
                 res.setHeader("Referrer-Policy", "no-referrer");
                 res.setHeader("X-Content-Type-Options", "nosniff");
                 if ("POST".equals(req.getMethod()) && "/api/agents/events".equals(req.getServletPath())) {
-                    if (!authorizedReporter(req, token)) {
-                        res.setHeader("WWW-Authenticate", "Bearer");
-                        reject(res, 401, "REPORTER_UNAUTHORIZED");
-                        return;
-                    }
                     if (req.getContentLengthLong() > AgentEventProtocol.MAX_BYTES) {
                         reject(res, 413, "BODY_TOO_LARGE");
                         return;
@@ -92,12 +83,6 @@ class MissionAccessFilter implements WebMvcConfigurer {
                 || (fetchSite != null && !Set.of("same-origin", "none").contains(fetchSite))) return false;
         if (origin == null) return Set.of("GET", "HEAD").contains(request.getMethod());
         return origin.equalsIgnoreCase(request.getScheme() + "://" + host);
-    }
-
-    private static boolean authorizedReporter(HttpServletRequest request, String token) {
-        String header = request.getHeader("Authorization");
-        return !token.isBlank() && header != null && MessageDigest.isEqual(
-                ("Bearer " + token).getBytes(StandardCharsets.UTF_8), header.getBytes(StandardCharsets.UTF_8));
     }
 
     private static void reject(HttpServletResponse response, int status, String code) throws IOException {

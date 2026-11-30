@@ -27,5 +27,7 @@ POST /api/agents/events по RFC; БД принадлежит CR-MEM-037. Ада
 - [ ] Секреты не попадают в HTTP/spool/logs; metadata-only работает.
 - [ ] IDEA capability discovery выполнен, поддерживаемый способ или ручной fallback описан.
 - [ ] Qwen -> Memory -> UI smoke после реализации CR-MEM-037; тестовый отчёт с фактическими PASS/FAIL.
+## Принятое изменение требований
+По запросу пользователя endpoint приёма событий работает без токена; доступ к порту ограничивается окружением развёртывания. Пользователь подтвердил работу дашборда и локального Qwen. Оставшиеся ограничения и непройденные проверки указаны в [отчёте](../../test-runner/reports/TEST-REPORT-2026-11-30-CR-MEM-037.md).
 ## Workflow
 Работать в feature/MEM-037-2026-11-28, начать с protocol/schema/fixtures, затем согласовать backend и выполнить реальный smoke. Не менять applied migrations. Создать E2E сценарии и прогнать skill e2e-test-runner по AGENT.md. Коммиты логически раздельные, PR с ссылками на оба Issue; статус Implemented/закрытие после пользовательской проверки и merge; актуализировать RFC/ARCHITECTURE/README и реестр по workflow.

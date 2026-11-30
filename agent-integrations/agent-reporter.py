@@ -252,12 +252,11 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
         return None
 
 
-def flush(directory, db, endpoint, token):
+def flush(directory, db, endpoint):
     target = urllib.parse.urlsplit(endpoint)
-    local = target.hostname in {"127.0.0.1", "::1", "localhost"}
-    if (not token or not target.hostname or target.username is not None or target.fragment or target.query
-            or target.path != "/api/agents/events" or not (target.scheme == "https" or (target.scheme == "http" and local))):
-        raise QueueError("configure a token and a loopback HTTP or approved HTTPS endpoint")
+    if (not target.hostname or target.username is not None or target.fragment or target.query
+            or target.path != "/api/agents/events" or target.scheme not in {"http", "https"}):
+        raise QueueError("configure an HTTP(S) events endpoint")
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect())
     with (directory / "flush.lock").open("a") as lock:
         try:
@@ -283,7 +282,7 @@ def flush(directory, db, endpoint, token):
             if event is None:
                 return
             request = urllib.request.Request(endpoint, event["body"], headers={
-                "Authorization": "Bearer " + token, "Content-Type": "application/json",
+                "Content-Type": "application/json",
             })
             problem = None
             try:
@@ -323,10 +322,13 @@ def main():
         db = connect(args.spool)
         try:
             if args.mode == "flush":
-                flush(args.spool, db, os.environ.get("AMC_ENDPOINT", "http://127.0.0.1:8082/api/agents/events"),
-                      os.environ.get("AMC_TOKEN", ""))
+                flush(args.spool, db, os.environ.get("AMC_ENDPOINT", "http://127.0.0.1:8082/api/agents/events"))
             else:
                 enqueue(db, data, args.mode, args.capture_content)
+                if args.mode == "qwen":
+                    subprocess.Popen([sys.executable, str(Path(__file__).resolve()), "flush", "--spool", str(args.spool)],
+                                     stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                                     start_new_session=True)
         finally:
             db.close()
     except QueueError as exc:

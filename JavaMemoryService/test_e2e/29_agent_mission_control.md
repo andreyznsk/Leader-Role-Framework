@@ -1,11 +1,9 @@
 # Agent Mission Control
 
-Use a disposable PostgreSQL database with Memory profile `ollama`. Configure
-`APP_MISSION_CONTROL_REPORTER_TOKEN` to a test-only token and set
+Use a disposable PostgreSQL database with Memory profile `ollama`. Set
 `app.mission-control.heartbeat-ttl-seconds=2` for the stale/recovery check.
 
-1. Export `AMC_BASE` for the running instance, `AMC_TOKEN` for the reporter
-   token, a new `AMC_TEST_ID` beginning with `amc-e2e-`, and
+1. Export `AMC_BASE` for the running instance, a new `AMC_TEST_ID` beginning with `amc-e2e-`, and
    `AMC_SHORT_HEARTBEAT_TTL=1` when using the two-second TTL.
 2. Run `python3 JavaMemoryService/test_e2e/agent-mission-control.py`. It checks
    five independent sessions in one project, replay and sequence gaps,
@@ -18,8 +16,7 @@ Use a disposable PostgreSQL database with Memory profile `ollama`. Configure
    with `--after-restart` and the same marker.
 5. Run `python3 agent-integrations/qwen-code/smoke.py` from the checkout.
    It uses the installed Qwen executable, a temporary Qwen configuration and
-   synthetic responses from a loopback model. With `AMC_BASE` and `AMC_TOKEN`
-   set, it also delivers the events and verifies the run and page response.
+   synthetic responses from a loopback model. With `AMC_BASE` set, it also delivers the events and verifies the run and page response.
 6. On the test database, look up the exact session IDs by the printed project
    markers. In one transaction delete those sessions' rows from
    `memory.agent_events`, then `memory.agent_runs`, then `memory.agent_sessions`.

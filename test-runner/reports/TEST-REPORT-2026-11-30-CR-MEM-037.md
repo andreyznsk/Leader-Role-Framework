@@ -23,3 +23,7 @@ The named `e2e-test-runner` skill was unavailable. The repository's
 
 Fixture cleanup removed 57 events, 17 runs and 17 sessions identified by the
 test markers. Existing operational records were outside the cleanup.
+
+## Follow-up: local Qwen setup
+
+The user verified the dashboard. Local Qwen hooks were configured for port 8090 with content capture; synthetic hook events reached Memory with prompt and response. Ingest now accepts requests without a token and hooks trigger background delivery. Reporter tests pass. A fresh Maven run reported 173 passing Memory tests and four Jira tests blocked by port 19997 already in use. Clean migration, retention and remaining provider checks above are still pending.

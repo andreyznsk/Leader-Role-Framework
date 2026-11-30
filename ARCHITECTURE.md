@@ -182,6 +182,7 @@ UI/API для работы с JavaRagService. Даёт REST, Thymeleaf UI и MCP
 
 | Таблица | Описание |
 |---------|----------|
+| `memory.agent_sessions`, `memory.agent_runs`, `memory.agent_events` | Сессии, запуски и события Agent Mission Control |
 | `memory.agent_workspace_runs` | Аудит запусков агента из Agent Workspace (mode, provider, prompt, status, duration_ms) |
 
 **Новые таблицы (CR-MEM-030):**
@@ -242,6 +243,8 @@ UI/API для работы с JavaRagService. Даёт REST, Thymeleaf UI и MCP
 | `GET` | `/ui/intake` | Web UI: Intake Gateway для ручного review автоматических входящих сигналов. Поддерживает bulk-выбор карточек чекбоксами + массовый Apply/Reject (CR-MEM-026) |
 | `GET` | `/ui/stats` | Web UI: статистика использования и saved time |
 | `GET` | `/ui/settings` | Web UI: Control Plane — настройки плагинов (descriptor-driven UI) |
+| `GET` | `/ui/agents` | Agent Mission Control: статусы и история запусков |
+| `POST` | `/api/agents/events` | Приём событий агентов без токена; доступ к порту ограничивается окружением |
 | `GET` | `/ui/agent-workspace` | Web UI: Agent Workspace — Chat и Console режимы работы с агентом (CR-MEM-012) |
 | `POST` | `/api/agent/chat/run` | Запустить один prompt через AgentClient.complete(prompt) (CR-MEM-012) |
 | `WS` | `/ws/agent-console` | WebSocket: интерактивная консоль агентского процесса (CR-MEM-012) |

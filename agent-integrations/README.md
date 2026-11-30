@@ -1,9 +1,8 @@
 # Agent Mission Control
 
 Open `http://localhost:8090/ui/agents` when Memory runs with profile `ollama`.
-Set `APP_MISSION_CONTROL_REPORTER_TOKEN` in the Memory service environment and
-`AMC_TOKEN` in the delivery worker environment to the same randomly generated
-secret. With no configured token, ingest returns 401. The browser UI and read
+The events API accepts requests without a token. Restrict network access to the service as appropriate for your environment.
+The browser UI and read
 API require a direct loopback connection and a loopback Host header. Browser
 mutations also require a same-origin Origin header. Keep the local UI routes
 off reverse proxies that connect to Memory over loopback.
@@ -28,11 +27,7 @@ opt in to the redacted submitted prompt and final response. Redaction covers
 common credential forms. Use metadata-only for sessions containing sensitive
 content that pattern-based redaction may miss.
 
-Run a delivery worker separately from Qwen, for example from a user scheduler
-every two seconds. Configure `AMC_ENDPOINT=http://127.0.0.1:8090/api/agents/events`
-and supply `AMC_TOKEN` from a private environment file. The worker command is
-`/absolute/path/agent-integrations/agent-reporter.py flush`. Without an
-endpoint override the worker targets loopback port 8082. The hook writes to
+Qwen hooks start a background delivery attempt after each event. The default endpoint is `http://127.0.0.1:8082/api/agents/events`; set `AMC_ENDPOINT` in Qwen’s environment to use another URL. Queued events are retried on later Qwen events; run `agent-integrations/agent-reporter.py flush` to retry manually. The hook writes to
 the private SQLite spool at `~/.local/state/leaderos-amc`. The worker keeps
 event IDs stable and retries each session in order. After seven days without
 delivery, it abandons that session's queued events. Use a fresh session after
