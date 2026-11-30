@@ -1,5 +1,6 @@
 package ru.andreyz.memoryservice.ui;
 
+import ru.andreyz.memoryservice.missioncontrol.MissionViewController;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import ru.andreyz.memoryservice.service.IntakeService;
@@ -18,7 +19,8 @@ import ru.andreyz.memoryservice.service.TaskService;
         IntakeViewController.class,
         StatsViewController.class,
         SettingsViewController.class,
-        PresentationController.class
+        PresentationController.class,
+        MissionViewController.class
 })
 public class UiNavigationModelAdvice {
 

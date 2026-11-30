@@ -1,0 +1,170 @@
+package ru.andreyz.memoryservice.missioncontrol;
+
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Service;
+
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.time.LocalDate;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
+
+@Service
+public class MissionQueries {
+    private static final String ATTENTION = "('WAITING', 'COMPLETED', 'FAILED', 'INTERRUPTED', 'STOPPED')";
+    private static final String RUNS = " FROM memory.agent_runs r JOIN memory.agent_sessions s ON r.session_id = s.session_id ";
+    private static final String RUN_COLUMNS = "SELECT r.*, s.project, s.agent_type, s.branch, s.last_seen_at,"
+            + " s.heartbeat_supported, s.ended_at AS session_ended_at";
+    static final Set<String> STATUSES = Set.of("RUNNING", "WAITING", "COMPLETED", "FAILED", "INTERRUPTED",
+            "STOPPED", "CANCELLED");
+    private final JdbcTemplate db;
+    private final ObjectMapper json;
+    private final long heartbeatSeconds;
+
+    MissionQueries(JdbcTemplate db, ObjectMapper json,
+                   @Value("${app.mission-control.heartbeat-ttl-seconds:120}") long heartbeatSeconds) {
+        this.db = db;
+        this.json = json;
+        this.heartbeatSeconds = heartbeatSeconds;
+    }
+
+    public record Counts(long running, long waiting, long completedUnreviewed, long errors, long actionable) { }
+    record Page<T>(List<T> items, int page, int size, boolean hasMore) { }
+    record Session(String sessionId, String agentType, String project, String workspaceId, String branch,
+                   OffsetDateTime startedAt, OffsetDateTime lastSeenAt, OffsetDateTime endedAt,
+                   boolean heartbeatSupported, String status, String connectivity) { }
+    record Run(String runId, String sessionId, String project, String agentType, String branch,
+               String initialPrompt, OffsetDateTime startedAt, OffsetDateTime updatedAt, OffsetDateTime endedAt,
+               String status, String summary, String lastActivity, String nextAction, String resumeContext,
+               OffsetDateTime acknowledgedAt, String connectivity, OffsetDateTime lastSeenAt) { }
+    record Event(String eventId, String eventType, String sessionId, String runId, long sequence,
+                 OffsetDateTime occurredAt, OffsetDateTime receivedAt, JsonNode payload) { }
+
+    public long actionable() {
+        return db.queryForObject("SELECT COUNT(*) FROM memory.agent_runs WHERE acknowledged_at IS NULL AND status IN "
+                + ATTENTION, Long.class);
+    }
+
+    Counts counts() {
+        return db.queryForObject("""
+                SELECT COUNT(CASE WHEN status = 'RUNNING' THEN 1 END) AS running,
+                       COUNT(CASE WHEN status = 'WAITING' THEN 1 END) AS waiting,
+                       COUNT(CASE WHEN status = 'COMPLETED' AND acknowledged_at IS NULL THEN 1 END) AS completed,
+                       COUNT(CASE WHEN status IN ('FAILED', 'INTERRUPTED') THEN 1 END) AS errors,
+                       COUNT(CASE WHEN status IN %s AND acknowledged_at IS NULL THEN 1 END) AS actionable
+                FROM memory.agent_runs
+                """.formatted(ATTENTION), (rs, n) -> new Counts(rs.getLong("running"), rs.getLong("waiting"),
+                rs.getLong("completed"), rs.getLong("errors"), rs.getLong("actionable")));
+    }
+
+    Page<Session> sessions(int page, int size) {
+        return paginate(db.query("""
+                SELECT s.*, EXISTS (SELECT 1 FROM memory.agent_runs r WHERE r.session_id = s.session_id
+                    AND r.status IN ('RUNNING', 'WAITING')) AS active
+                FROM memory.agent_sessions s WHERE purged = FALSE
+                ORDER BY started_at DESC, session_id LIMIT ? OFFSET ?
+                """, (rs, n) -> new Session(rs.getString("session_id"), rs.getString("agent_type"),
+                rs.getString("project"), rs.getString("workspace_id"), rs.getString("branch"),
+                time(rs, "started_at"), time(rs, "last_seen_at"), time(rs, "ended_at"),
+                rs.getBoolean("heartbeat_supported"), rs.getObject("ended_at") != null ? "ENDED"
+                        : rs.getBoolean("active") ? "ACTIVE" : "IDLE", connectivity(rs, "ended_at")),
+                size + 1, (long) page * size), page, size);
+    }
+
+    Page<Run> runs(String project, String agent, String status, LocalDate from, LocalDate to, int page, int size) {
+        if ((status != null && !status.isEmpty() && !STATUSES.contains(status))
+                || (from != null && to != null && from.isAfter(to))) {
+            throw new MissionException(400, "INVALID_FILTER");
+        }
+        var sql = new StringBuilder(RUN_COLUMNS).append(RUNS).append(" WHERE 1 = 1 ");
+        var args = new ArrayList<>();
+        add(sql, args, " AND s.project = ?", project);
+        add(sql, args, " AND s.agent_type = ?", agent);
+        add(sql, args, " AND r.status = ?", status);
+        if (from != null) add(sql, args, " AND r.started_at >= ?", from.atStartOfDay().atOffset(ZoneOffset.UTC));
+        if (to != null) add(sql, args, " AND r.started_at < ?", to.plusDays(1).atStartOfDay().atOffset(ZoneOffset.UTC));
+        sql.append(" ").append("""
+                ORDER BY CASE
+                    WHEN r.acknowledged_at IS NULL AND r.status = 'WAITING' THEN 0
+                    WHEN r.acknowledged_at IS NULL AND r.status IN ('FAILED','INTERRUPTED') THEN 1
+                    WHEN r.acknowledged_at IS NULL AND r.status IN ('COMPLETED','STOPPED') THEN 2
+                    WHEN r.status = 'RUNNING' THEN 3 ELSE 4 END,
+                    r.updated_at DESC, r.run_id LIMIT ? OFFSET ?
+                """);
+        args.add(size + 1);
+        args.add((long) page * size);
+        return paginate(db.query(sql.toString(), this::mapRun, args.toArray()), page, size);
+    }
+
+    Run run(String id) {
+        return db.query(RUN_COLUMNS + RUNS + "WHERE r.run_id = ?", this::mapRun, id).stream()
+                .findFirst().orElseThrow(() -> new MissionException(404, "RUN_NOT_FOUND"));
+    }
+
+    Page<Event> events(String id, int page, int size) {
+        run(id);
+        return paginate(db.query("""
+                SELECT * FROM memory.agent_events WHERE run_id = ? OR
+                    (run_id IS NULL AND event_type IN ('SESSION_START', 'SESSION_END')
+                         AND session_id = (SELECT session_id FROM memory.agent_runs WHERE run_id = ?))
+                ORDER BY sequence LIMIT ? OFFSET ?
+                """, (rs, n) -> new Event(rs.getString("event_id"), rs.getString("event_type"),
+                rs.getString("session_id"), rs.getString("run_id"), rs.getLong("sequence"),
+                time(rs, "occurred_at"), time(rs, "received_at"), payload(rs.getString("payload"))),
+                id, id, size + 1, (long) page * size), page, size);
+    }
+
+    void acknowledge(String id) {
+        int affected = db.update("""
+                UPDATE memory.agent_runs SET acknowledged_at = COALESCE(acknowledged_at, ?)
+                WHERE run_id = ?
+                """, OffsetDateTime.now(ZoneOffset.UTC), id);
+        if (affected == 0) throw new MissionException(404, "RUN_NOT_FOUND");
+    }
+
+    private Run mapRun(ResultSet rs, int row) throws SQLException {
+        return new Run(rs.getString("run_id"), rs.getString("session_id"), rs.getString("project"),
+                rs.getString("agent_type"), rs.getString("branch"), rs.getString("initial_prompt"),
+                time(rs, "started_at"), time(rs, "updated_at"), time(rs, "ended_at"), rs.getString("status"),
+                rs.getString("summary"), rs.getString("last_activity"), rs.getString("next_action"),
+                rs.getString("resume_context"), time(rs, "acknowledged_at"), connectivity(rs, "session_ended_at"),
+                time(rs, "last_seen_at"));
+    }
+
+    private String connectivity(ResultSet rs, String endedColumn) throws SQLException {
+        if (rs.getObject(endedColumn) != null) return "CLOSED";
+        if (!rs.getBoolean("heartbeat_supported")) return "UNKNOWN";
+        return time(rs, "last_seen_at").isBefore(OffsetDateTime.now(ZoneOffset.UTC).minusSeconds(heartbeatSeconds))
+                ? "STALE" : "CONNECTED";
+    }
+
+    private static OffsetDateTime time(ResultSet rs, String name) throws SQLException {
+        return rs.getObject(name, OffsetDateTime.class);
+    }
+
+    private JsonNode payload(String text) throws SQLException {
+        try {
+            return json.readTree(text);
+        } catch (JsonProcessingException e) {
+            throw new SQLException("Invalid stored agent payload");
+        }
+    }
+
+    private static void add(StringBuilder sql, List<Object> args, String clause, Object value) {
+        if (value != null && !"".equals(value)) {
+            sql.append(clause);
+            args.add(value);
+        }
+    }
+
+    private static <T> Page<T> paginate(List<T> items, int page, int size) {
+        return new Page<>(items.subList(0, Math.min(items.size(), size)), page, size, items.size() > size);
+    }
+}

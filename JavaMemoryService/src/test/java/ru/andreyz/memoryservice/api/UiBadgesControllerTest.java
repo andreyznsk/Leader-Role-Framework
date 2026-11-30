@@ -6,6 +6,7 @@ import org.springframework.http.converter.json.MappingJackson2HttpMessageConvert
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import ru.andreyz.memoryservice.domain.Task;
+import ru.andreyz.memoryservice.missioncontrol.MissionBadge;
 import ru.andreyz.memoryservice.service.IntakeService;
 import ru.andreyz.memoryservice.service.TaskService;
 
@@ -27,7 +28,7 @@ class UiBadgesControllerTest {
     void setUp() {
         taskService = mock(TaskService.class);
         intakeService = mock(IntakeService.class);
-        mockMvc = MockMvcBuilders.standaloneSetup(new UiBadgesController(taskService, intakeService))
+        mockMvc = MockMvcBuilders.standaloneSetup(new UiBadgesController(taskService, intakeService, mock(MissionBadge.class)))
                 .setMessageConverters(new MappingJackson2HttpMessageConverter())
                 .build();
     }

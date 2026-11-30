@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" data-bs-theme="dark">
+<head th:replace="~{fragments/layout :: head('Agents')}"></head>
+<body>
+<div th:replace="~{fragments/layout :: sidebar}"></div>
+<main class="container-fluid py-3 px-4">
+    <h1 class="h4">Agents</h1>
+    <div class="d-flex flex-wrap gap-2 my-3" aria-label="Agent run counts">
+        <span class="badge text-bg-primary">Running <span data-agent-count="running">—</span></span>
+        <span class="badge text-bg-warning">Waiting <span data-agent-count="waiting">—</span></span>
+        <span class="badge text-bg-success">Completed unreviewed <span data-agent-count="completedUnreviewed">—</span></span>
+        <span class="badge text-bg-danger">Errors <span data-agent-count="errors">—</span></span>
+    </div>
+    <form id="agent-filters" class="d-flex flex-wrap align-items-end gap-2 mb-3">
+        <label>Project <input name="project" maxlength="200" class="form-control form-control-sm"></label>
+        <label>Agent <input name="agent" maxlength="100" class="form-control form-control-sm"></label>
+        <label>Status
+            <select name="status" class="form-select form-select-sm">
+                <option value="">All</option>
+                <option>RUNNING</option><option>WAITING</option><option>COMPLETED</option>
+                <option>FAILED</option><option>STOPPED</option><option>CANCELLED</option><option>INTERRUPTED</option>
+            </select>
+        </label>
+        <label>From (UTC) <input name="from" type="date" class="form-control form-control-sm"></label>
+        <label>Through (UTC) <input name="to" type="date" class="form-control form-control-sm"></label>
+        <button class="btn btn-sm btn-outline-secondary">Filter</button>
+    </form>
+    <p id="agents-message" class="text-warning" role="status">Loading agent runs…</p>
+    <div class="table-responsive">
+        <table class="table table-sm align-middle" id="agent-runs">
+            <thead><tr>
+                <th scope="col">Project / agent</th><th scope="col">Started / elapsed</th>
+                <th scope="col">Initial prompt</th><th scope="col">Status / activity</th>
+                <th scope="col">Result / next action</th><th scope="col">Review</th>
+            </tr></thead>
+            <tbody></tbody>
+        </table>
+    </div>
+    <nav aria-label="Agent run pages" class="d-flex gap-2">
+        <button id="agents-prev" class="btn btn-sm btn-outline-secondary" disabled>Previous</button>
+        <button id="agents-next" class="btn btn-sm btn-outline-secondary" disabled>Next</button>
+    </nav>
+</main>
+<script src="/agents.js" defer></script>
+</body>
+</html>

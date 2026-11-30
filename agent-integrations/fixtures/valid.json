@@ -1,0 +1,124 @@
+[
+  {
+    "schemaVersion": 1,
+    "eventId": "fixture-1",
+    "eventType": "SESSION_START",
+    "sessionId": "fixture-session",
+    "sequence": 1,
+    "timestamp": "2026-11-28T10:15:00+07:00",
+    "payload": {
+      "agentType": "fixture",
+      "project": "sample",
+      "workspaceId": "opaque",
+      "heartbeatSupported": true
+    }
+  },
+  {
+    "schemaVersion": 1,
+    "eventId": "fixture-2",
+    "eventType": "TASK_START",
+    "sessionId": "fixture-session",
+    "sequence": 2,
+    "timestamp": "2026-11-28T10:15:00+07:00",
+    "payload": {
+      "prompt": "Verify build"
+    },
+    "runId": "fixture-run"
+  },
+  {
+    "schemaVersion": 1,
+    "eventId": "fixture-3",
+    "eventType": "TASK_PROGRESS",
+    "sessionId": "fixture-session",
+    "sequence": 3,
+    "timestamp": "2026-11-28T10:15:00+07:00",
+    "payload": {
+      "lastActivity": "Building"
+    },
+    "runId": "fixture-run"
+  },
+  {
+    "schemaVersion": 1,
+    "eventId": "fixture-4",
+    "eventType": "ACTION_REQUIRED",
+    "sessionId": "fixture-session",
+    "sequence": 4,
+    "timestamp": "2026-11-28T10:15:00+07:00",
+    "payload": {
+      "question": "Which profile?"
+    },
+    "runId": "fixture-run"
+  },
+  {
+    "schemaVersion": 1,
+    "eventId": "fixture-5",
+    "eventType": "TASK_RESUME",
+    "sessionId": "fixture-session",
+    "sequence": 5,
+    "timestamp": "2026-11-28T10:15:00+07:00",
+    "payload": {},
+    "runId": "fixture-run"
+  },
+  {
+    "schemaVersion": 1,
+    "eventId": "fixture-6",
+    "eventType": "TASK_COMPLETE",
+    "sessionId": "fixture-session",
+    "sequence": 6,
+    "timestamp": "2026-11-28T10:15:00+07:00",
+    "payload": {
+      "summary": "Build complete"
+    },
+    "runId": "fixture-run"
+  },
+  {
+    "schemaVersion": 1,
+    "eventId": "fixture-7",
+    "eventType": "TASK_FAILED",
+    "sessionId": "fixture-session",
+    "sequence": 7,
+    "timestamp": "2026-11-28T10:15:00+07:00",
+    "payload": {
+      "summary": "Build failed"
+    },
+    "runId": "fixture-run"
+  },
+  {
+    "schemaVersion": 1,
+    "eventId": "fixture-8",
+    "eventType": "TASK_STOPPED",
+    "sessionId": "fixture-session",
+    "sequence": 8,
+    "timestamp": "2026-11-28T10:15:00+07:00",
+    "payload": {},
+    "runId": "fixture-run"
+  },
+  {
+    "schemaVersion": 1,
+    "eventId": "fixture-9",
+    "eventType": "TASK_CANCELLED",
+    "sessionId": "fixture-session",
+    "sequence": 9,
+    "timestamp": "2026-11-28T10:15:00+07:00",
+    "payload": {},
+    "runId": "fixture-run"
+  },
+  {
+    "schemaVersion": 1,
+    "eventId": "fixture-10",
+    "eventType": "SESSION_END",
+    "sessionId": "fixture-session",
+    "sequence": 10,
+    "timestamp": "2026-11-28T10:15:00+07:00",
+    "payload": {}
+  },
+  {
+    "schemaVersion": 1,
+    "eventId": "fixture-11",
+    "eventType": "HEARTBEAT",
+    "sessionId": "fixture-session",
+    "sequence": 11,
+    "timestamp": "2026-11-28T10:15:00+07:00",
+    "payload": {}
+  }
+]
