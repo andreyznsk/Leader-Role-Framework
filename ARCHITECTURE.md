@@ -249,6 +249,13 @@ UI/API для работы с JavaRagService. Даёт REST, Thymeleaf UI и MCP
 | `POST` | `/api/agent/chat/run` | Запустить один prompt через AgentClient.complete(prompt) (CR-MEM-012) |
 | `WS` | `/ws/agent-console` | WebSocket: интерактивная консоль агентского процесса (CR-MEM-012) |
 
+Пользовательский [AMC installer](agent-integrations/README.md) настраивает
+глобальные hooks Qwen Code, Claude Code и Codex CLI, а для OpenCode v1
+устанавливает локальный plugin. Интеграции используют общий Python reporter,
+локальную очередь SQLite и протокол событий v1. Включение сбора текста
+требует явного согласия. Reporter по умолчанию отправляет события на loopback,
+поскольку API принимает их без аутентификации.
+
 **Global Search navigation contract:** клик по результату поиска должен открывать edit-flow конкретной сущности, а не только страницу списка.
 - `TASK` → `/ui/tasks/{id}/edit`
 - `NOTE` → `/ui/notes?edit={id}#note-{id}` с auto-open edit modal

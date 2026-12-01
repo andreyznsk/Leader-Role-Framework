@@ -22,3 +22,16 @@ Central endpoint, explicit config and AMC_ENDPOINT override; default http://127.
 
 ## Acceptance and rollout
 Isolated HOME tests, legacy Qwen migration, repeated install/update/uninstall, preservation of custom hooks and formatting where feasible, malformed config refusal, atomic rollback, concurrent writes, paths with spaces, endpoint precedence, runtime independence, offline spool, provider fixtures and real smoke when available. Record limitations and actual evidence. See CR for acceptance checklist. 
+
+## Implementation
+The installer pins the detected versions to the confirmed provider contracts
+in the [integration guide](../../agent-integrations/README.md). Codex uses
+the standalone JSON source and user review through `/hooks`. OpenCode v1
+uses an auto-discovered local plugin and has an explicit session-end signal
+on deletion. The reporter shares its queue and transport across providers
+and preserves separate session identities. Removal is based on recorded
+ownership and keeps the shared runtime and queue available for retry.
+
+The [verification report](../../test-runner/reports/TEST-REPORT-2026-12-01-CR-ARCH-009.md)
+records native Qwen and Claude delivery on both Memory profiles, AMC
+regressions, and fixture coverage for Codex CLI and OpenCode.

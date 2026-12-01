@@ -8,6 +8,7 @@ import subprocess
 import tempfile
 import threading
 import time
+import urllib.error
 import urllib.request
 
 root = pathlib.Path(__file__).resolve().parents[2]
@@ -36,7 +37,8 @@ with tempfile.TemporaryDirectory(prefix='amc-qwen-') as tmp:
     project.mkdir()
     with http.server.ThreadingHTTPServer(('127.0.0.1',0),Model) as receiver:
         threading.Thread(target=receiver.serve_forever,daemon=True).start()
-        env=dict(os.environ,QWEN_HOME=str(qhome),QWEN_RUNTIME_DIR=str(folder/'runtime'),
+        env=dict(os.environ,HOME=str(folder),QWEN_HOME=str(qhome),QWEN_RUNTIME_DIR=str(folder/'runtime'),
+                 AMC_ENDPOINT='http://127.0.0.1:9/api/agents/events',
                  AMC_SPOOL=str(folder/'spool'),QWEN_CODE_SYSTEM_SETTINGS_PATH=str(folder/'no-system-settings.json'))
         for name in ('OPENAI_API_KEY','OPENAI_BASE_URL','QWEN_CODE_MCP_APPROVALS_PATH','QWEN_CODE_TRUSTED_FOLDERS_PATH'):
             env.pop(name,None)
@@ -50,7 +52,6 @@ with tempfile.TemporaryDirectory(prefix='amc-qwen-') as tmp:
         print([(x['eventType'], sorted(x['payload'])) for x in events])
         if 'AMC_BASE' in env:
             env['AMC_ENDPOINT']=env['AMC_BASE']+'/api/agents/events'
-            subprocess.run([str(root/'agent-integrations/agent-reporter.py'),'flush'],env=env,check=True)
         assert result.returncode == 0
         kinds = [x['eventType'] for x in events]
         assert kinds[:3] == ['SESSION_START', 'TASK_START', 'TASK_STOPPED']
@@ -59,7 +60,19 @@ with tempfile.TemporaryDirectory(prefix='amc-qwen-') as tmp:
         assert events[2]['payload']['summary'] == 'Synthetic answer'
 
         if 'AMC_BASE' in env:
-            run = json.load(urllib.request.urlopen(env['AMC_BASE'] + '/api/agents/runs/' + events[1]['runId']))
+            run_url = env['AMC_BASE'] + '/api/agents/runs/' + events[1]['runId']
+            deadline = time.monotonic() + 10
+            while True:
+                subprocess.run([str(root/'agent-integrations/agent-reporter.py'),'flush'],env=env,check=True)
+                try:
+                    with urllib.request.urlopen(run_url, timeout=3) as response:
+                        run = json.load(response)
+                    if run['status'] == 'STOPPED' or time.monotonic() >= deadline:
+                        break
+                except urllib.error.HTTPError as exc:
+                    if exc.code != 404 or time.monotonic() >= deadline:
+                        raise
+                time.sleep(0.2)
             assert run['status'] == 'STOPPED' and run['summary'] == 'Synthetic answer'
             assert run['connectivity'] in {'UNKNOWN', 'CLOSED'}
             page = urllib.request.urlopen(env['AMC_BASE'] + '/ui/agents').read()
