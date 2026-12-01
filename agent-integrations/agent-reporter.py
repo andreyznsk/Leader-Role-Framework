@@ -17,6 +17,8 @@ import urllib.parse
 import urllib.request
 import uuid
 
+from amc_config import endpoint as managed_endpoint, read_object
+
 ROOT = Path(__file__).resolve().parent
 DEFAULT_SPOOL = Path.home() / ".local/state/leaderos-amc"
 MAX_EVENTS = 1000
@@ -36,12 +38,20 @@ SECRET = re.compile(
     r"(?:AKIA|ASIA)[A-Z0-9]{16}|eyJ[\w-]+\.[\w-]+\.[\w-]+)\b",
     re.IGNORECASE,
 )
-QWEN_EVENTS = {
+HOOK_EVENTS = {
     "SessionStart": "SESSION_START",
     "UserPromptSubmit": "TASK_START",
     "PostToolUse": "TASK_PROGRESS",
     "Stop": "TASK_STOPPED",
     "SessionEnd": "SESSION_END",
+}
+
+
+HOOK_PROVIDERS = {
+    "qwen": "qwen-code",
+    "claude": "claude-code",
+    "codex": "codex-cli",
+    "opencode": "opencode",
 }
 
 
@@ -130,7 +140,7 @@ def connect(directory):
     return db
 
 
-def workspace(cwd):
+def workspace(cwd, agent_type):
     path = Path(cwd).resolve()
 
     def git(*args):
@@ -142,7 +152,7 @@ def workspace(cwd):
             return ""
 
     root = Path(git("rev-parse", "--show-toplevel") or path)
-    payload = {"agentType": "qwen-code", "project": root.name or "workspace", "workspaceId": opaque(str(root)),
+    payload = {"agentType": agent_type, "project": root.name or "workspace", "workspaceId": opaque(str(root)),
                "heartbeatSupported": False}
     branch = git("symbolic-ref", "--quiet", "--short", "HEAD")
     if branch:
@@ -150,9 +160,9 @@ def workspace(cwd):
     return payload
 
 
-def qwen_event(data, current, capture, session_metadata):
+def hook_event(data, current, capture, session_metadata):
     hook = data.get("hook_event_name")
-    event_type = QWEN_EVENTS.get(hook)
+    event_type = HOOK_EVENTS.get(hook)
     if not event_type:
         return None
     run = current["run_id"] if current else None
@@ -185,11 +195,11 @@ def qwen_event(data, current, capture, session_metadata):
 
 
 def enqueue(db, data, mode, capture):
-    if mode == "qwen":
+    if mode in HOOK_PROVIDERS:
         if not isinstance(data.get("session_id"), str) or not data["session_id"]:
-            raise QueueError("missing Qwen session identity")
-        source = "qwen:" + opaque(data["session_id"])
-        session_metadata = (workspace(data.get("cwd") or Path.cwd())
+            raise QueueError("missing hook session identity")
+        source = mode + ":" + opaque(data["session_id"])
+        session_metadata = (workspace(data.get("cwd") or Path.cwd(), HOOK_PROVIDERS[mode])
                             if data.get("hook_event_name") == "SessionStart" else None)
     else:
         source = "manual:" + identity(data.get("sessionId"))
@@ -198,8 +208,8 @@ def enqueue(db, data, mode, capture):
         current = db.execute("SELECT * FROM sessions WHERE source = ?", (source,)).fetchone()
         if current and current["abandoned"]:
             raise QueueError("session telemetry expired; use a new session")
-        if mode == "qwen":
-            normalized = qwen_event(data, current, capture, session_metadata)
+        if mode in HOOK_PROVIDERS:
+            normalized = hook_event(data, current, capture, session_metadata)
             if normalized is None:
                 return
             event_type, run, payload = normalized
@@ -215,7 +225,7 @@ def enqueue(db, data, mode, capture):
         if event_type == "SESSION_START":
             if current and (not current["closed"] or mode == "manual"):
                 raise QueueError("session identity already in use")
-            session = data["sessionId"] if mode == "manual" else "qwen:" + uuid.uuid4().hex
+            session = data["sessionId"] if mode == "manual" else mode + ":" + uuid.uuid4().hex
             sequence = 1
         else:
             if not current or current["closed"]:
@@ -306,11 +316,14 @@ def flush(directory, db, endpoint):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("mode", choices=("manual", "qwen", "flush"))
+    parser.add_argument("mode", choices=("manual", "flush", *HOOK_PROVIDERS))
     parser.add_argument("--spool", type=Path, default=Path(os.environ.get("AMC_SPOOL", DEFAULT_SPOOL)))
     parser.add_argument("--capture-content", action="store_true")
+    parser.add_argument("--config", type=Path)
     args = parser.parse_args()
     try:
+        config = read_object(args.config.read_bytes()) if args.config else {}
+        capture = config.get("capture_content") is True if args.config else args.capture_content
         data = None
         if args.mode != "flush":
             raw = sys.stdin.buffer.read(2 * 1024 * 1024 + 1)
@@ -322,21 +335,26 @@ def main():
         db = connect(args.spool)
         try:
             if args.mode == "flush":
-                flush(args.spool, db, os.environ.get("AMC_ENDPOINT", "http://127.0.0.1:8082/api/agents/events"))
+                target = managed_endpoint(config) if args.config else os.environ.get(
+                    "AMC_ENDPOINT", "http://127.0.0.1:8082/api/agents/events")
+                flush(args.spool, db, target)
             else:
-                enqueue(db, data, args.mode, args.capture_content)
-                if args.mode == "qwen":
-                    subprocess.Popen([sys.executable, str(Path(__file__).resolve()), "flush", "--spool", str(args.spool)],
+                enqueue(db, data, args.mode, capture)
+                if args.mode in HOOK_PROVIDERS:
+                    command = [sys.executable, "-B", str(Path(__file__).resolve()), "flush", "--spool", str(args.spool)]
+                    if args.config:
+                        command.extend(["--config", str(args.config)])
+                    subprocess.Popen(command,
                                      stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                                      start_new_session=True)
         finally:
             db.close()
     except QueueError as exc:
         notice(str(exc))
-        return 0 if args.mode == "qwen" else 1
+        return 0 if args.mode in HOOK_PROVIDERS else 1
     except (OSError, ValueError, TypeError, sqlite3.Error):
         notice("local telemetry unavailable")
-        return 0 if args.mode == "qwen" else 1
+        return 0 if args.mode in HOOK_PROVIDERS else 1
     return 0
 
 

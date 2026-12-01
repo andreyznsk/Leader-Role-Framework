@@ -1,70 +1,182 @@
 # Agent Mission Control
 
-Open `http://localhost:8090/ui/agents` when Memory runs with profile `ollama`.
-The events API accepts requests without a token. Restrict network access to the service as appropriate for your environment.
-The browser UI and read
-API require a direct loopback connection and a loopback Host header. Browser
-mutations also require a same-origin Origin header. Keep the local UI routes
-off reverse proxies that connect to Memory over loopback.
+## Быстрый старт для Qwen Code
 
-## Qwen Code
+Понадобятся Qwen Code 0.29.1, Python 3.11+ и запущенный JavaMemoryService
+(Memory). Выполняйте команды из корня репозитория под тем же пользователем,
+который запускает Qwen Code.
 
-Run `python3 agent-integrations/qwen-code/install.py preview`, then
-`python3 agent-integrations/qwen-code/install.py install` to opt in globally.
-The installer appends the AMC hooks and backs up existing settings. Use
-`uninstall` to remove the AMC entries. Use the same checkout for uninstall.
-`--settings /path/to/settings.json` targets an isolated configuration.
+1. Проверьте версию и посмотрите, какие изменения внесёт установщик.
 
-The adapter consumes SessionStart, UserPromptSubmit, PostToolUse, Stop and
-SessionEnd. Each prompt starts a new run. Stop records STOPPED with unknown
-outcome. A Qwen SessionStart following an observed SessionEnd opens a new
-telemetry session. On Qwen Code 0.29.1, an isolated headless smoke
-observed SessionStart, UserPromptSubmit and Stop. That invocation did not
-emit SessionEnd. PostToolUse, interactive closure and permission/question
-events were not exercised in that smoke. Plain CLI hooks do not report
-heartbeat or automatic human questions. Metadata-only is the default. Install with `--capture-content` to
-opt in to the redacted submitted prompt and final response. Redaction covers
-common credential forms. Use metadata-only for sessions containing sensitive
-content that pattern-based redaction may miss.
+   ```sh
+   agent-integrations/install.sh detect --agent qwen
+   agent-integrations/install.sh preview --agent qwen
+   ```
 
-Qwen hooks start a background delivery attempt after each event. The default endpoint is `http://127.0.0.1:8082/api/agents/events`; set `AMC_ENDPOINT` in Qwen’s environment to use another URL. Queued events are retried on later Qwen events; run `agent-integrations/agent-reporter.py flush` to retry manually. The hook writes to
-the private SQLite spool at `~/.local/state/leaderos-amc`. The worker keeps
-event IDs stable and retries each session in order. After seven days without
-delivery, it abandons that session's queued events. Use a fresh session after
-that boundary. A full spool rejects new events without advancing sequence.
+2. Установите глобальные хуки Qwen Code. В примере Memory запущен с профилем
+   `ollama` на порту 8090. Для профиля `local` замените 8090 на 8082.
 
-## Manual CLI and IDEA
+   ```sh
+   agent-integrations/install.sh install --agent qwen --yes \
+     --endpoint http://127.0.0.1:8090/api/agents/events
+   agent-integrations/install.sh doctor --agent qwen
+   ```
 
-IntelliJ IDEA 2025.3.4 has JetBrains AI Assistant 253.32098.66 and GigaCode
-25.11.671 installed in the inspected environment. Outbound lifecycle hooks for
-those plugin versions have not been confirmed. Use the same manual reporter
-for either plugin and for general-purpose CLI clients.
+   Ожидаемый результат диагностики — `qwen: CONFIGURED` и `Memory: REACHABLE`.
+   По умолчанию в Memory отправляются только метаданные.
 
-Generate fresh session and run IDs per window and request. Send one JSON
-object per invocation to `agent-reporter.py manual`. For example:
+3. Запустите новую сессию командой `qwen` в каталоге своего проекта и
+   отправьте запрос. Откройте панель AMC и найдите запуск по имени проекта.
+   После окончания ответа ожидайте статус `STOPPED`.
+   [Панель профиля ollama](http://localhost:8090/ui/agents) ·
+   [Панель профиля local](http://localhost:8082/ui/agents)
+
+Чтобы удалить интеграцию Qwen Code, выполните
+`agent-integrations/install.sh uninstall --agent qwen --yes`.
+
+## Глобальная установка
+
+Установщик работает на Linux, macOS и в совместимом окружении SberOS.
+Запускайте его под учётной записью, из которой работают агенты.
+
+```sh
+agent-integrations/install.sh detect
+agent-integrations/install.sh preview --all
+agent-integrations/install.sh install --agent qwen --agent claude --yes
+agent-integrations/install.sh status
+agent-integrations/install.sh doctor --agent qwen
+agent-integrations/install.sh update --all --yes
+agent-integrations/install.sh uninstall --all --yes
+```
+
+Команды `install`, `update` и `uninstall` требуют явного выбора агента
+через `--agent` или `--all` и подтверждения. Для автоматизации используйте
+`--non-interactive --yes`. Команда `preview` и флаг `--dry-run` работают
+в режиме чтения. С флагом `--all` установщик пропускает отсутствующие
+и неподдерживаемые версии и сообщает об ошибках по каждому агенту.
+Команда `uninstall` может удалить ранее настроенную интеграцию даже после
+обновления или удаления самого агента.
+
+Код выхода `0` означает успех, включая пропуски при `--all`.
+Код `1` означает ошибку интеграции или диагностики, а `2` — ошибку в аргументах
+или отсутствие подтверждения.
+
+| Агент | Поддерживаемая версия | Глобальная конфигурация и события |
+| --- | --- | --- |
+| Qwen Code | 0.29.1 | `$QWEN_HOME/settings.json`, по умолчанию `~/.qwen/settings.json`. События `SessionStart`, `UserPromptSubmit`, `PostToolUse`, `Stop`, `SessionEnd`. [Документация по хукам Qwen](https://qwenlm.github.io/qwen-code-docs/en/users/features/hooks/) |
+| Claude Code | 2.1.220 | `$CLAUDE_CONFIG_DIR/settings.json`, по умолчанию `~/.claude/settings.json`. Те же имена событий. [Документация по хукам Claude](https://code.claude.com/docs/en/hooks) |
+| Codex CLI | 0.171.0 | `$CODEX_HOME/hooks.json`, по умолчанию `~/.codex/hooks.json`. Те же имена событий. Перед запуском проверьте и подтвердите доверие к записям через `/hooks`. [Документация по хукам Codex](https://developers.openai.com/codex/hooks) |
+| OpenCode | 1.14.33 | `$XDG_CONFIG_HOME/opencode/plugins/leaderos-amc.js`, по умолчанию в `~/.config`. Каталог OpenCode можно задать через `OPENCODE_CONFIG_DIR`. Плагин обрабатывает создание сессии, сообщение в чате, переход в состояние ожидания и явное удаление сессии. [Документация по плагинам OpenCode v1](https://opencode.ai/v1/docs/plugins/) |
+| IDEA / GigaCode | Ручная интеграция | Используйте отправку событий вручную, описанную ниже. |
+
+Для остальных версий CLI установщик выводит `UNSUPPORTED`. Завершение
+сессии зависит от событий агента. Например, выход из OpenCode сам по себе
+не удаляет сессию. Событие остановки или перехода в состояние ожидания
+сохраняет статус `STOPPED` с неизвестным исходом. Интеграции не отправляют
+heartbeat. Разрешения и правила подтверждения задаются в самом агенте.
+
+Установленные файлы интеграции хранятся в
+`${XDG_DATA_HOME:-~/.local/share}/leaderos-amc`. Общие настройки, список файлов
+и записей, которыми управляет установщик, и закрытые резервные копии
+хранятся в `${XDG_CONFIG_HOME:-~/.config}/leaderos-amc`. Для других каталогов
+передавайте `--data-dir` или `AMC_DATA_DIR` и `--config-dir` или
+`AMC_CONFIG_DIR` при каждом вызове. Флаг `--settings` задаёт другой файл
+настроек Qwen. Используйте абсолютные пути. Хуки ссылаются на установленные
+файлы и продолжают работать после перемещения или удаления копии репозитория.
+
+Исходный `qwen-code/install.py` сохраняет прежние команды. Глобальный
+установщик переносит отдельные группы хуков, которые прежний установщик
+создал из этой же копии репозитория, при точном совпадении записей. Если
+прежний отправщик находился в другой копии репозитория или группу изменили,
+проверьте её и удалите через прежний установщик или непосредственно в файле
+настроек, затем повторите установку.
+
+При удалении установщик убирает только совпадающие записи, которыми
+управляет, и сохраняет хуки, добавленные позднее. Общие файлы интеграции,
+настройки, закрытые резервные копии и очередь SQLite остаются доступны
+для восстановления и доставки. При конфликте сравните настройки указанного
+агента с локальной резервной копией и сохраните правки, сделанные после
+установки.
+
+## Адрес Memory и диагностика
+
+Управляемые хуки используют общий адрес
+`http://127.0.0.1:8082/api/agents/events`. Для профиля `ollama` укажите
+`--endpoint http://127.0.0.1:8090/api/agents/events`. Переменная `AMC_ENDPOINT`
+в окружении процесса хука имеет приоритет над записанным адресом.
+Для удалённого адреса в доверенной сети требуется `--allow-remote`.
+API приёма событий работает без аутентификации, поэтому ограничьте доступ
+к нему в соответствии с конфигурацией сети. Учётные данные, параметры запроса
+и фрагменты в URL, а также перенаправления запрещены.
+
+Веб-интерфейс и API чтения требуют прямого подключения через loopback и
+заголовка `Host` с loopback-адресом. Для изменений из браузера заголовок
+`Origin` должен соответствовать источнику страницы. Не публикуйте локальные
+маршруты интерфейса через обратный прокси, подключённый к Memory по loopback.
+
+По умолчанию отправляются только метаданные, включая проект и ветку.
+Флаг `--capture-content` включает для всех управляемых хуков отправку
+текста запроса и финального ответа, если адаптер их получает. Перед
+отправкой распознанные учётные данные маскируются по шаблонам.
+Флаг `--metadata-only` возвращает режим по умолчанию.
+
+Команда `doctor` отдельно проверяет настройки агента, целостность
+установленных файлов и доступность Memory. Команда `doctor --test-event`
+отправляет одну синтетическую сессию с уникальным ID. Она видна в AMC до
+истечения обычного срока хранения.
+
+Установка возможна при недоступном Memory. Хуки сохраняют события в закрытой
+очереди `~/.local/state/leaderos-amc`. При следующих вызовах хуки повторяют
+доставку, сохраняя порядок событий каждой сессии. Для ручной отправки
+очереди из каталогов по умолчанию выполните команду ниже.
+
+```sh
+python3 "${XDG_DATA_HOME:-$HOME/.local/share}/leaderos-amc/agent-reporter.py" flush \
+  --config "${XDG_CONFIG_HOME:-$HOME/.config}/leaderos-amc/config.json"
+```
+
+При смене адреса ожидающие события отправляются на новый адрес. Срок
+хранения недоставленных сессий составляет семь дней. После его истечения
+запустите новую сессию. Если очередь заполнена, она отклоняет новые события
+без изменения номера последовательности.
+
+## Ручная отправка из CLI и IDEA
+
+В проверенном окружении IntelliJ IDEA 2025.3.4 установлены JetBrains AI
+Assistant 253.32098.66 и GigaCode 25.11.671. Поддержка исходящих хуков
+жизненного цикла для этих версий не подтверждена. Для обоих плагинов
+и других CLI можно отправлять события вручную.
+
+Создавайте новый ID сессии для каждого окна и новый ID запуска для каждого
+запроса. Передавайте по одному объекту JSON на каждый вызов
+`agent-reporter.py manual`.
 
 ```sh
 printf '%s\n' '{"sessionId":"ide-demo-001","eventType":"SESSION_START","payload":{"agentType":"idea-manual","project":"demo","workspaceId":"demo-workspace","heartbeatSupported":false}}' |
   agent-integrations/agent-reporter.py manual
-printf '%s\n' '{"sessionId":"ide-demo-001","runId":"ide-demo-run-001","eventType":"TASK_START","payload":{"prompt":"Check the build"}}' |
+printf '%s\n' '{"sessionId":"ide-demo-001","runId":"ide-demo-run-001","eventType":"TASK_START","payload":{"prompt":"Проверь сборку"}}' |
   agent-integrations/agent-reporter.py manual --capture-content
-printf '%s\n' '{"sessionId":"ide-demo-001","runId":"ide-demo-run-001","eventType":"TASK_COMPLETE","payload":{"summary":"Build passed","checks":"Maven test, reported by agent","nextAction":"Review changes","resumeContext":"Review the build output before merge"}}' |
+printf '%s\n' '{"sessionId":"ide-demo-001","runId":"ide-demo-run-001","eventType":"TASK_COMPLETE","payload":{"summary":"Сборка прошла","checks":"Агент запустил тесты Maven","nextAction":"Проверить изменения","resumeContext":"Проверить вывод сборки перед слиянием"}}' |
   agent-integrations/agent-reporter.py manual --capture-content
 printf '%s\n' '{"sessionId":"ide-demo-001","eventType":"SESSION_END","payload":{}}' |
   agent-integrations/agent-reporter.py manual
 ```
 
-Use ACTION_REQUIRED with a question, then TASK_RESUME with the same run ID
-when the user explicitly continues that run. Use TASK_STOPPED if completion
-cannot be established. Optional TASK_COMPLETE fields include goal, completed
-work, reported checks, unresolved issues, next action and resume context.
-See [schema v1](schemas/agent-event.json) and [event fixtures](fixtures).
+Отправляйте `ACTION_REQUIRED`, если агенту нужен ответ пользователя.
+Когда пользователь явно продолжит тот же запуск, отправьте `TASK_RESUME`
+с тем же ID запуска. Используйте `TASK_STOPPED`, если исход неизвестен.
+В `TASK_COMPLETE` можно передать цель, выполненную работу, результаты
+проверок, нерешённые вопросы, следующий шаг и контекст для продолжения.
+[Схема событий v1](schemas/agent-event.json) · [Тестовые примеры](fixtures)
 
-## Storage and retention
+## Хранение событий
 
-Sequence starts at 1. PostgreSQL serializes updates per session. A gap
-returns `409 SEQUENCE_GAP` with the next expected sequence. An identical
-replay returns 200 and a conflicting event ID returns 409. Retention defaults
-to 30 days for closed sessions whose runs are all terminal. The cleanup
-removes run and payload data and keeps replay fingerprints and identifiers.
-Use `app.mission-control.retention-days` to change the interval.
+Номера последовательности начинаются с 1. PostgreSQL выполняет обновления
+каждой сессии последовательно. При пропущенном номере API возвращает
+`409 SEQUENCE_GAP` со следующим ожидаемым номером. Повтор идентичного
+события возвращает HTTP 200. Конфликт ID события возвращает HTTP 409.
+
+По умолчанию закрытые сессии, у которых все запуски достигли конечных
+статусов, хранятся 30 дней. Очистка удаляет запуски и содержимое событий,
+сохраняя идентификаторы и отпечатки для распознавания повторов.
+Срок меняется через `app.mission-control.retention-days`.

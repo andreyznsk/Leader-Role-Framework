@@ -1,0 +1,13 @@
+{
+    "schemaVersion": 1,
+    "eventId": "evt-004",
+    "eventType": "ACTION_REQUIRED",
+    "sessionId": "test-session-1796020529",
+    "runId": "run-001",
+    "sequence": 4,
+    "timestamp": "2026-11-30T13:35:32+07:00",
+    "payload": {
+        "question": "Какую конфигурацию AMC использовать?",
+        "nextAction": "Пользователь должен выбрать: local-reporter или remote-api"
+    }
+}

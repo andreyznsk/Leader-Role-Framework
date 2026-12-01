@@ -1,0 +1,67 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(mkdir *)",
+      "Bash(chmod *)",
+      "Bash(./.qwen/test-agent-session.sh)"
+    ]
+  },
+  "$version": 4,
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "AMC_ENDPOINT=http://127.0.0.1:8090/api/agents/events /home/andreyz/IdeaProjects/CODEX/Leader-Role-Framework/agent-integrations/agent-reporter.py qwen --capture-content",
+            "timeout": 1500
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "AMC_ENDPOINT=http://127.0.0.1:8090/api/agents/events /home/andreyz/IdeaProjects/CODEX/Leader-Role-Framework/agent-integrations/agent-reporter.py qwen --capture-content",
+            "timeout": 1500
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "AMC_ENDPOINT=http://127.0.0.1:8090/api/agents/events /home/andreyz/IdeaProjects/CODEX/Leader-Role-Framework/agent-integrations/agent-reporter.py qwen --capture-content",
+            "timeout": 1500
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "AMC_ENDPOINT=http://127.0.0.1:8090/api/agents/events /home/andreyz/IdeaProjects/CODEX/Leader-Role-Framework/agent-integrations/agent-reporter.py qwen --capture-content",
+            "timeout": 1500
+          }
+        ]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "AMC_ENDPOINT=http://127.0.0.1:8090/api/agents/events /home/andreyz/IdeaProjects/CODEX/Leader-Role-Framework/agent-integrations/agent-reporter.py qwen --capture-content",
+            "timeout": 1500
+          }
+        ]
+      }
+    ]
+  }
+}

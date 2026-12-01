@@ -1,0 +1,13 @@
+{
+    "schemaVersion": 1,
+    "eventId": "evt-003",
+    "eventType": "TASK_PROGRESS",
+    "sessionId": "test-session-1796020529",
+    "runId": "run-001",
+    "sequence": 3,
+    "timestamp": "2026-11-30T13:35:31+07:00",
+    "payload": {
+        "lastActivity": "Анализ структуры проекта через glob и grep_search",
+        "toolsUsed": ["glob", "grep_search", "read_file"]
+    }
+}
