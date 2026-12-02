@@ -1,0 +1,6 @@
+{
+  "claude": {"hook_event_name": "SubagentStop", "session_id": "parent", "agent_id": "claude-child", "agent_type": "Explore"},
+  "qwen": {"hook_event_name": "SubagentStop", "session_id": "parent", "agent_id": "qwen-child", "agent_type": "Explorer"},
+  "codex": {"hook_event_name": "SubagentStop", "session_id": "parent", "agent_id": "codex-child", "agent_type": "worker", "turn_id": "parent-turn"},
+  "opencode": {"type": "session.created", "properties": {"info": {"id": "child", "parentID": "parent"}}}
+}

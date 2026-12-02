@@ -3,7 +3,10 @@
     "allow": [
       "Bash(mkdir *)",
       "Bash(chmod *)",
-      "Bash(./.qwen/test-agent-session.sh)"
+      "Bash(./.qwen/test-agent-session.sh)",
+      "mcp__filesystem__list_directory",
+      "Skill(agent-delegation)",
+      "Bash(claude *)"
     ]
   },
   "$version": 4,

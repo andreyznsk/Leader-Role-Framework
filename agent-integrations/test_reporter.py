@@ -47,6 +47,24 @@ class ReporterTest(unittest.TestCase):
         self.assertEqual(stat.S_IMODE(self.directory.stat().st_mode), 0o700)
         self.assertEqual(stat.S_IMODE((self.directory / "queue.sqlite3").stat().st_mode), 0o600)
 
+    def test_in_agent_hooks_preserve_the_parent_run(self):
+        for mode in ("claude", "qwen"):
+            parent = {"session_id": "shared", "cwd": str(self.directory)}
+            for hook, fields in [
+                ("SessionStart", {"agent_type": "named-root"}),
+                ("UserPromptSubmit", {}),
+                ("Stop", {"agent_id": "child"}),
+                ("SessionEnd", {"agent_id": "child"}),
+                ("Stop", {}),
+            ]:
+                reporter.enqueue(self.db, {**parent, "hook_event_name": hook, **fields}, mode, False)
+            start, task, *observations, stop = self.pending()[-5:]
+            self.assertNotIn("sessionRole", start["payload"])
+            self.assertEqual([item["eventType"] for item in observations], ["SUBAGENT_ACTIVITY"] * 2)
+            self.assertEqual([item["runId"] for item in observations], [task["runId"]] * 2)
+            self.assertEqual(stop["eventType"], "TASK_STOPPED")
+            self.assertEqual(stop["runId"], task["runId"])
+
     def test_worker_retries_same_id_before_next_sequence(self):
         requests = []
 

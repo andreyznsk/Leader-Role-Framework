@@ -2,6 +2,13 @@
 <html xmlns:th="http://www.thymeleaf.org" data-bs-theme="dark">
 <head th:replace="~{fragments/layout :: head('Agents')}"></head>
 <body>
+<style>
+    #agent-runs .agent-result { white-space: pre-wrap; overflow-wrap: anywhere; }
+    #agent-runs .agent-result[data-expanded="false"] { max-height: 6rem; overflow: hidden; }
+    #agent-runs .agent-session-toggle { display: grid; grid-template-columns: 2fr 1fr 1.5fr 1fr; gap: 1rem; width: 100%; padding: .65rem; border: 0; background: transparent; color: inherit; text-align: left; cursor: pointer; }
+    #agent-runs .agent-session-toggle:hover, #agent-runs .agent-session-toggle:focus-visible { background: var(--bs-tertiary-bg); }
+    #agent-runs .agent-session-toggle:focus-visible { outline: 2px solid var(--bs-primary); outline-offset: -2px; }
+</style>
 <div th:replace="~{fragments/layout :: sidebar}"></div>
 <main class="container-fluid py-3 px-4">
     <h1 class="h4">Agents</h1>
@@ -25,13 +32,35 @@
         <label>Through (UTC) <input name="to" type="date" class="form-control form-control-sm"></label>
         <button class="btn btn-sm btn-outline-secondary">Filter</button>
     </form>
+    <div class="d-flex flex-wrap align-items-end gap-2 mb-3">
+        <label>Sort by
+            <select id="agents-sort" class="form-select form-select-sm">
+                <option value="">Default priority</option><option value="project">Project</option>
+                <option value="agent">Agent type</option><option value="status">Status</option>
+                <option value="startedAt">Started</option><option value="updatedAt">Last activity</option>
+            </select>
+        </label>
+        <label>Direction
+            <select id="agents-direction" class="form-select form-select-sm" disabled>
+                <option value="desc">Descending</option><option value="asc">Ascending</option>
+            </select>
+        </label>
+        <button type="button" id="agents-group" aria-pressed="false" class="btn btn-sm btn-outline-secondary">Group by project</button>
+        <button type="button" id="agents-clear" class="btn btn-sm btn-outline-danger">Clear all</button>
+    </div>
+    <dialog aria-labelledby="agents-clear-scope" id="agents-clear-dialog" class="bg-body text-body border rounded p-3">
+        <p id="agents-clear-scope"></p>
+        <form method="dialog" class="d-flex gap-2">
+            <button value="cancel" autofocus class="btn btn-sm btn-outline-secondary">Cancel</button>
+            <button value="confirm" id="agents-clear-confirm" class="btn btn-sm btn-danger">Clear completed runs</button>
+        </form>
+    </dialog>
+    <p id="agents-clear-message" class="text-warning" role="status"></p>
     <p id="agents-message" class="text-warning" role="status">Loading agent runs…</p>
     <div class="table-responsive">
         <table class="table table-sm align-middle" id="agent-runs">
             <thead><tr>
-                <th scope="col">Project / agent</th><th scope="col">Started / elapsed</th>
-                <th scope="col">Initial prompt</th><th scope="col">Status / activity</th>
-                <th scope="col">Result / next action</th><th scope="col">Review</th>
+                <th scope="col" colspan="6"><div class="agent-session-toggle"><span>Project</span><span>Agent type</span><span>Session started</span><span>Status</span></div></th>
             </tr></thead>
             <tbody></tbody>
         </table>

@@ -44,6 +44,8 @@ HOOK_EVENTS = {
     "PostToolUse": "TASK_PROGRESS",
     "Stop": "TASK_STOPPED",
     "SessionEnd": "SESSION_END",
+    "SubagentStart": "SUBAGENT_ACTIVITY",
+    "SubagentStop": "SUBAGENT_ACTIVITY",
 }
 
 
@@ -87,8 +89,12 @@ def safe_payload(event_type, payload, capture):
     result = {}
     for key, value in payload.items():
         rule = properties[key]
-        if key == "workspaceId":
+        if key in {"workspaceId", "subagentId"}:
             result[key] = identity(value)
+        elif "enum" in rule:
+            if value not in rule["enum"]:
+                raise QueueError("invalid payload value")
+            result[key] = value
         elif rule["type"] == "boolean" and isinstance(value, bool):
             result[key] = value
         elif rule["type"] == "string" and isinstance(value, str):
@@ -160,14 +166,24 @@ def workspace(cwd, agent_type):
     return payload
 
 
-def hook_event(data, current, capture, session_metadata):
+def hook_event(data, current, capture, session_metadata, mode):
     hook = data.get("hook_event_name")
     event_type = HOOK_EVENTS.get(hook)
     if not event_type:
         return None
+    agent_id = data.get("agent_id")
+    # These two providers also identify the child on ordinary in-agent hooks.
+    if mode in {"qwen", "claude"} and isinstance(agent_id, str) and agent_id:
+        event_type = "SUBAGENT_ACTIVITY"
     run = current["run_id"] if current else None
     payload = {}
-    if hook == "SessionStart":
+    if event_type == "SUBAGENT_ACTIVITY":
+        if not current or current["closed"]:
+            return None
+        payload["phase"] = {"SubagentStart": "STARTED", "SubagentStop": "STOPPED"}.get(hook, "OBSERVED")
+        if isinstance(agent_id, str) and agent_id:
+            payload["subagentId"] = opaque(agent_id)
+    elif hook == "SessionStart":
         if current and not current["closed"]:
             return None
         payload = session_metadata
@@ -189,7 +205,7 @@ def hook_event(data, current, capture, session_metadata):
         message = data.get("last_assistant_message")
         if capture and isinstance(message, str):
             payload["summary"] = message
-    if hook in {"SessionStart", "SessionEnd"}:
+    if event_type in {"SESSION_START", "SESSION_END"}:
         run = None
     return event_type, run, payload
 
@@ -201,6 +217,10 @@ def enqueue(db, data, mode, capture):
         source = mode + ":" + opaque(data["session_id"])
         session_metadata = (workspace(data.get("cwd") or Path.cwd(), HOOK_PROVIDERS[mode])
                             if data.get("hook_event_name") == "SessionStart" else None)
+        parent = data.get("parent_session_id")
+        if (session_metadata is not None and mode == "opencode"
+                and isinstance(parent, str) and parent and parent != data["session_id"]):
+            session_metadata["sessionRole"] = "CHILD"
     else:
         source = "manual:" + identity(data.get("sessionId"))
     with db:
@@ -209,7 +229,7 @@ def enqueue(db, data, mode, capture):
         if current and current["abandoned"]:
             raise QueueError("session telemetry expired; use a new session")
         if mode in HOOK_PROVIDERS:
-            normalized = hook_event(data, current, capture, session_metadata)
+            normalized = hook_event(data, current, capture, session_metadata, mode)
             if normalized is None:
                 return
             event_type, run, payload = normalized

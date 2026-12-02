@@ -79,5 +79,6 @@
       "workspaceId": "opaque",
       "heartbeatSupported": true
     }
-  }
+  },
+  {"schemaVersion": 1, "eventId": "amc-child-0", "eventType": "SUBAGENT_ACTIVITY", "sessionId": "parent", "runId": "parent-run", "sequence": 3, "timestamp": "2026-12-02T00:00:00Z", "payload": {"phase": "FINISHED"}}
 ]

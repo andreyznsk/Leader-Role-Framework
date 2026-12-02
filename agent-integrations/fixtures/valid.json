@@ -120,5 +120,8 @@
     "sequence": 11,
     "timestamp": "2026-11-28T10:15:00+07:00",
     "payload": {}
-  }
+  },
+  {"schemaVersion": 1, "eventId": "amc-child-0", "eventType": "SUBAGENT_ACTIVITY", "sessionId": "parent", "runId": "parent-run", "sequence": 3, "timestamp": "2026-12-02T00:00:00Z", "payload": {"phase": "STOPPED"}},
+  {"schemaVersion": 1, "eventId": "amc-child-1", "eventType": "SUBAGENT_ACTIVITY", "sessionId": "parent", "runId": "parent-run", "sequence": 3, "timestamp": "2026-12-02T00:00:00Z", "payload": {"phase": "OBSERVED"}},
+  {"schemaVersion": 1, "eventId": "amc-child-start", "eventType": "SESSION_START", "sessionId": "child", "sequence": 1, "timestamp": "2026-11-28T10:15:00+07:00", "payload": {"agentType": "fixture", "project": "sample", "workspaceId": "opaque", "heartbeatSupported": true, "sessionRole": "CHILD"}}
 ]

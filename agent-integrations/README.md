@@ -169,6 +169,29 @@ printf '%s\n' '{"sessionId":"ide-demo-001","eventType":"SESSION_END","payload":{
 проверок, нерешённые вопросы, следующий шаг и контекст для продолжения.
 [Схема событий v1](schemas/agent-event.json) · [Тестовые примеры](fixtures)
 
+## Дочерние агенты
+
+| Адаптер | Признак и поведение |
+|---|---|
+| Claude Code 2.1.220 | События SubagentStart и SubagentStop с ID основной сессии дают SUBAGENT_ACTIVITY. Обычные хуки с явным agent_id дочернего агента тоже сохраняются как наблюдения. [Справочник Claude Code](https://code.claude.com/docs/en/hooks#subagentstop) |
+| Qwen Code 0.29.1 | Хуки SubagentStart и SubagentStop и описанный в поставляемом CLI справочнике agent_id во внутренних хуках сохраняются как наблюдения родителя. [Справочник Qwen Code](https://qwenlm.github.io/qwen-code-docs/en/users/features/hooks/) |
+| Codex CLI 0.171.0 | SubagentStart и SubagentStop сохраняются как наблюдения с ID основной сессии из payload. [Справочник Codex](https://learn.chatgpt.com/docs/hooks#subagentstop) |
+| OpenCode 1.14.33 | Отдельная сессия с parentID из session.created либо ответа SDK для той же сессии объявляется CHILD. [Типы SDK OpenCode](https://github.com/anomalyco/opencode/tree/v1.14.33/packages/sdk/js/src) |
+
+Обезличенные фикстуры полезной нагрузки лежат в `fixtures/provider-child-hooks.json`.
+Если провайдер передаёт ID родителя, его запуск продолжает собственный жизненный
+цикл, а события дочернего агента видны в Timeline. Сессии без признака роли
+остаются видимыми. Для ручного репортёра `sessionRole: "CHILD"` в
+`SESSION_START` объявляет роль отдельной сессии.
+
+`workspaceId` штатных адаптеров стабилен для одного физического корня Git.
+Вне Git используется рабочий каталог запуска. Разные worktree получают разные
+ключи. Ручные репортёры должны передавать свой стабильный ID рабочего каталога.
+
+Сначала обновите Memory Service, затем установщик и адаптеры. Установщик
+подключает дополнительные хуки, а прежние репортёры продолжают отправлять
+события версии 1.
+
 ## Хранение событий
 
 Номера последовательности начинаются с 1. PostgreSQL выполняет обновления
