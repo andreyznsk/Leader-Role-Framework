@@ -27,3 +27,21 @@ ACTION_REQUIRED event for an active manual run and flush the reporter. The
 Agents badge increments. Explicitly queue TASK_RESUME for that run to return it
 to RUNNING. Open the stopped Qwen run to see the last response and unknown
 outcome.
+
+## Design review
+
+Выполняйте сценарии на отдельной базе. Очистка AMC действует по всем проектам
+и страницам этой базы.
+
+1. Сначала выполните обычный HTTP-сценарий с `AMC_TEST_ID` и запустите
+   Playwright с тем же идентификатором и `--workers=1`. Браузер проверяет
+   группировку по сессиям по умолчанию, два запроса одной сессии на одной
+   странице API, раскрытие с клавиатуры, polling, группировку по проектам,
+   переходы между страницами, подтверждение,
+   отмену и повтор очистки после ошибки.
+2. С новым `AMC_TEST_ID` запустите HTTP-сценарий с аргументом `--design`.
+   Он проверяет роль CHILD и наблюдение в родительском Timeline, снимок
+   очистки, конкурентное подтверждение, историю, сортировки и страницы групп.
+3. Перезапустите Memory с той же базой и запустите `--design-after-restart`
+   с идентификатором из второго шага.
+4. Запустите фикстуры репортёров и установщика из сценария 30.

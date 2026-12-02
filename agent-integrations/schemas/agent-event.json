@@ -24,7 +24,8 @@
         "TASK_STOPPED",
         "TASK_CANCELLED",
         "SESSION_END",
-        "HEARTBEAT"
+        "HEARTBEAT",
+        "SUBAGENT_ACTIVITY"
       ]
     },
     "sessionId": {
@@ -100,6 +101,14 @@
               },
               "heartbeatSupported": {
                 "type": "boolean"
+              },
+              "sessionRole": {
+                "type": "string",
+                "maxLength": 5,
+                "enum": [
+                  "CHILD",
+                  "ROOT"
+                ]
               }
             },
             "required": [
@@ -440,6 +449,43 @@
             "type": "object",
             "properties": {},
             "required": [],
+            "additionalProperties": false
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "eventType": {
+            "const": "SUBAGENT_ACTIVITY"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "type": "object",
+            "properties": {
+              "phase": {
+                "type": "string",
+                "maxLength": 8,
+                "enum": [
+                  "STARTED",
+                  "STOPPED",
+                  "OBSERVED"
+                ]
+              },
+              "subagentId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128,
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$"
+              }
+            },
+            "required": [
+              "phase"
+            ],
             "additionalProperties": false
           }
         }

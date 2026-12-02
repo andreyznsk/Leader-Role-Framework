@@ -205,38 +205,55 @@ class InstallerTest(unittest.TestCase):
         self.assertIn("REACHABLE", self.cli("doctor", "--all", "--test-event"))
         self.assertEqual([e["eventType"] for e in server.events],
                          ["SESSION_START", "TASK_START", "TASK_COMPLETE", "SESSION_END"])
+        fixtures = json.loads((HERE / "fixtures/provider-child-hooks.json").read_text())
         for provider, path in [("qwen", self.qwen), ("claude", self.claude), ("codex", self.codex)]:
             hooks = json.loads(path.read_text())["hooks"]
-            for event in ("SessionStart", "UserPromptSubmit", "Stop", "SessionEnd"):
+            for event in ("SessionStart", "UserPromptSubmit", "SubagentStop", "Stop", "SessionEnd"):
                 command = hooks[event][0]["hooks"][0]["command"]
+                payload = fixtures[provider] if event == "SubagentStop" else {}
                 subprocess.run(shlex.split(command), env=self.env, cwd=self.home, check=True,
-                               input=json.dumps({"session_id": "same-id", "cwd": str(self.home),
+                               input=json.dumps({**payload, "session_id": "parent", "cwd": str(self.home),
                                                  "hook_event_name": event, "prompt": "private prompt",
                                                  "last_assistant_message": "private response"}).encode())
         if shutil.which("node"):
             adapter = (self.runtime / "opencode.mjs").as_uri()
             subprocess.run(["node", "--input-type=module", "-e", f'''
               import {{ LeaderOSAMC }} from {json.dumps(adapter)};
-              const hooks = await LeaderOSAMC({{ directory: process.cwd() }});
+              const child = {json.dumps(fixtures["opencode"])};
+              const client = {{session: {{get: async ({{path}}) => ({{data: {{id: path.id, parentID: "parent"}}}})}}}};
+              const hooks = await LeaderOSAMC({{ directory: process.cwd(), client }});
               await hooks.event({{event: {{type: "session.created", properties: {{info: {{id: "same-id"}}}}}}}});
               await hooks["chat.message"]({{sessionID: "same-id"}}, {{parts: [{{type:"text", text:"private prompt"}}]}});
               await hooks.event({{event: {{type:"session.idle", properties: {{sessionID:"same-id"}}}}}});
               await hooks.event({{event: {{type:"session.deleted", properties: {{info:{{id:"same-id"}}}}}}}});
+              await hooks.event({{event: child}});
+              await hooks["chat.message"]({{sessionID: "existing-child"}}, {{parts: []}});
             '''], env=self.env, cwd=self.home, check=True)
-        providers = 4 if shutil.which("node") else 3
+        opencode = bool(shutil.which("node"))
         deadline = time.monotonic() + 5
-        while len(server.events) < 4 + 4 * providers and time.monotonic() < deadline:
+        while len(server.events) < 4 + 15 + (7 if opencode else 0) and time.monotonic() < deadline:
             time.sleep(0.05)
         sessions = {}
         for event in server.events[4:]:
             sessions.setdefault(event["sessionId"], []).append(event)
-        self.assertEqual(len(sessions), providers)
+        self.assertEqual(len(sessions), 6 if opencode else 3)
+        children = 0
         for events in sessions.values():
-            self.assertEqual([e["sequence"] for e in events], [1, 2, 3, 4])
-            self.assertEqual([e["eventType"] for e in events],
-                             ["SESSION_START", "TASK_START", "TASK_STOPPED", "SESSION_END"])
-            self.assertEqual(events[1]["payload"], {})
-            self.assertEqual(events[2]["payload"], {})
+            self.assertEqual([e["sequence"] for e in events], list(range(1, len(events) + 1)))
+            types = [e["eventType"] for e in events]
+            if events[0]["payload"].get("sessionRole") == "CHILD":
+                self.assertIn(types, [["SESSION_START"], ["SESSION_START", "TASK_START"]])
+                children += 1
+            elif events[0]["payload"]["agentType"] == "opencode":
+                self.assertEqual(types, ["SESSION_START", "TASK_START", "TASK_STOPPED", "SESSION_END"])
+            else:
+                self.assertEqual(types, ["SESSION_START", "TASK_START", "SUBAGENT_ACTIVITY",
+                                         "TASK_STOPPED", "SESSION_END"])
+                self.assertEqual(events[2]["payload"]["phase"], "STOPPED")
+                self.assertNotIn("private response", json.dumps(events))
+                self.assertEqual(events[1]["runId"], events[2]["runId"])
+                self.assertEqual(events[1]["runId"], events[3]["runId"])
+        self.assertEqual(children, 2 if opencode else 0)
         self.cli("uninstall", "--all", "--yes")
         self.assertFalse(self.opencode.exists())
         self.assertFalse(self.codex.exists())

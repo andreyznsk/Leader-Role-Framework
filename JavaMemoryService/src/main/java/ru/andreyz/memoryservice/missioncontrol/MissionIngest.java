@@ -30,11 +30,11 @@ class MissionIngest {
             db.update("""
                     INSERT INTO memory.agent_sessions
                         (session_id, agent_type, project, workspace_id, branch, started_at,
-                         last_seen_at, heartbeat_supported, last_sequence)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0) ON CONFLICT DO NOTHING
+                         last_seen_at, heartbeat_supported, session_role, last_sequence)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0) ON CONFLICT DO NOTHING
                     """, event.sessionId(), event.text("agentType"), event.text("project"),
                     event.text("workspaceId"), event.text("branch"), event.timestamp(), now,
-                    event.payload().get("heartbeatSupported").booleanValue());
+                    event.payload().get("heartbeatSupported").booleanValue(), event.text("sessionRole"));
         }
         var rows = db.queryForList("""
                 SELECT last_sequence, ended_at, purged FROM memory.agent_sessions
@@ -96,7 +96,7 @@ class MissionIngest {
                         event.timestamp());
                 if (inserted == 0) throw conflict("RUN_EXISTS");
             }
-            case HEARTBEAT -> {
+            case HEARTBEAT, SUBAGENT_ACTIVITY -> {
                 if (event.runId() != null) runStatus(event);
             }
             default -> projectRun(event);
@@ -166,7 +166,7 @@ class MissionIngest {
             db.update("""
                     UPDATE memory.agent_sessions
                     SET purged = TRUE, agent_type = NULL, project = NULL, workspace_id = NULL, branch = NULL,
-                        started_at = NULL, last_seen_at = NULL, ended_at = NULL, heartbeat_supported = FALSE
+                        started_at = NULL, last_seen_at = NULL, ended_at = NULL, heartbeat_supported = FALSE, session_role = NULL
                     WHERE session_id = ?
                     """, session);
         }

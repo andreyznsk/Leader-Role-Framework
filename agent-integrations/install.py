@@ -145,10 +145,11 @@ class Transaction:
             raise
 
 
-def hook_groups(agent, argv):
+def hook_groups(agent, argv, *, include_subagents=True):
     timeout = 1500 if agent == "qwen" else 3
+    events = (*EVENTS, "SubagentStart", "SubagentStop") if include_subagents else EVENTS
     return {event: {"hooks": [{"type": "command", "command": shlex.join(argv),
-                               "timeout": timeout}]} for event in EVENTS}
+                               "timeout": timeout}]} for event in events}
 
 
 def looks_managed(command, reporter):
@@ -173,8 +174,8 @@ def json_plan(agent, data, record, argv, remove):
         raise Conflict("invalid hook configuration")
     previous = record.get("groups", {})
     desired = {} if remove else hook_groups(agent, argv)
-    legacy = hook_groups("qwen", shlex.split(LEGACY)) if agent == "qwen" else {}
-    legacy_capture = hook_groups("qwen", [*shlex.split(LEGACY), "--capture-content"]) if legacy else {}
+    legacy = hook_groups("qwen", shlex.split(LEGACY), include_subagents=False) if agent == "qwen" else {}
+    legacy_capture = hook_groups("qwen", [*shlex.split(LEGACY), "--capture-content"], include_subagents=False) if legacy else {}
     original = encoded(obj)
     original_events = set(hooks)
     for event, entries in list(hooks.items()):
