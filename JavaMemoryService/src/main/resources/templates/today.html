@@ -225,11 +225,12 @@
                     </button>
 
                     <!-- Priority flag -->
-                    <button type="button" class="btn btn-sm p-0 border-0 me-2"
+                    <button type="button" class="btn btn-sm p-0 border-0 me-2 dropdown-toggle"
                             th:data-id="${task.id}"
-                            th:data-next-priority="${task.priority == 'NORMAL'} ? 'HIGH' : (${task.priority == 'HIGH'} ? 'CRITICAL' : (${task.priority == 'CRITICAL'} ? 'LOW' : 'NORMAL'))"
+                            th:attr="data-value=${task.priority},data-assignee=${task.assignedPersonId}"
+                            aria-haspopup="menu" aria-expanded="false"
                             th:title="'Приоритет: ' + ${task.priority}"
-                            onclick="togglePriority(this)">
+                            onclick="openTaskChoice(this, 'priority')">
                         <span th:text="${task.priority == 'CRITICAL'} ? '🚨' : (${task.priority == 'HIGH'} ? '🔴' : (${task.priority == 'LOW'} ? '⚪' : '🔵'))"></span>
                     </button>
 
@@ -277,9 +278,10 @@
 
                     <!-- Status badge -->
                     <button type="button"
-                            class="btn btn-sm p-0 border-0 bg-transparent me-2 flex-shrink-0"
-                            th:attr="data-id=${task.id},data-status=${task.status},title='Сменить статус'"
-                            onclick="toggleStatus(this)">
+                            class="btn btn-sm p-0 border-0 bg-transparent me-2 flex-shrink-0 dropdown-toggle"
+                            th:attr="data-id=${task.id},data-value=${task.status},data-assignee=${task.assignedPersonId},title='Сменить статус'"
+                            aria-haspopup="menu" aria-expanded="false"
+                            onclick="openTaskChoice(this, 'status')">
                         <span class="badge"
                               th:classappend="${task.status == 'DONE'} ? 'bg-success' : (${task.status == 'IN_PROGRESS'} ? 'bg-primary' : (${task.status == 'RESEARCH'} ? 'bg-info text-dark' : (${task.status == 'DELEGATED'} ? 'bg-warning text-dark' : (${task.status == 'BLOCKED'} ? 'bg-danger' : 'bg-secondary'))))"
                               th:text="${task.status}"></span>
@@ -1016,22 +1018,105 @@ function openTaskSearchPicker(button) {
     }
 }
 
-function togglePriority(btn) {
-    window.LeaderUiApi.request('/api/tasks/' + btn.dataset.id, {
-        method: 'PUT',
-        headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({priority: btn.dataset.nextPriority})
-    }).then(() => reloadTodayKeepingFilters());
+let taskChoiceMenu = null;
+let taskChoiceTrigger = null;
+const taskChoiceSaving = new Set();
+
+function closeTaskChoice(restoreFocus = false) {
+    if (!taskChoiceMenu) return;
+    taskChoiceMenu.remove();
+    taskChoiceTrigger.setAttribute('aria-expanded', 'false');
+    if (restoreFocus) taskChoiceTrigger.focus();
+    taskChoiceMenu = null;
+    taskChoiceTrigger = null;
 }
 
-function toggleStatus(btn) {
-    const nextStatus = nextTaskStatus(btn.dataset.status);
-    window.LeaderUiApi.request('/api/tasks/' + btn.dataset.id + '/status', {
-        method: 'PATCH',
-        headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({status: nextStatus})
-    }).then(() => reloadTodayKeepingFilters());
+function openTaskChoice(button, kind) {
+    if (taskChoiceSaving.has(button.dataset.id)) return;
+    if (taskChoiceTrigger === button) { closeTaskChoice(true); return; }
+    closeTaskChoice();
+    const values = kind === 'priority'
+        ? [ ['LOW', '⚪'], ['NORMAL', '🔵'], ['HIGH', '🔴'], ['CRITICAL', '🚨'] ]
+        : ['TODO', 'RESEARCH', 'IN_PROGRESS', 'DELEGATED', 'BLOCKED', 'DONE'].map(value => [value, '']);
+    const menu = document.createElement('div');
+    menu.className = 'dropdown-menu show';
+    menu.setAttribute('role', 'menu');
+    Object.assign(menu.style, {position: 'fixed', zIndex: '1080', maxHeight: '90vh', overflowY: 'auto'});
+    values.forEach(([value, icon]) => {
+        const option = document.createElement('button');
+        option.type = 'button';
+        option.className = 'dropdown-item';
+        option.setAttribute('role', 'menuitemradio');
+        option.setAttribute('aria-checked', String(value === button.dataset.value));
+        option.textContent = (value === button.dataset.value ? '✓ ' : '　') + (icon ? icon + ' ' : '') + value;
+        option.addEventListener('click', () => selectTaskChoice(button, kind, value));
+        menu.appendChild(option);
+    });
+    document.body.appendChild(menu);
+    taskChoiceMenu = menu;
+    taskChoiceTrigger = button;
+    button.setAttribute('aria-expanded', 'true');
+    const rect = button.getBoundingClientRect();
+    const width = menu.offsetWidth, height = menu.offsetHeight;
+    menu.style.left = Math.max(4, Math.min(rect.left, window.innerWidth - width - 4)) + 'px';
+    menu.style.top = Math.max(4, Math.min(window.innerHeight - height - 4, rect.bottom + height <= window.innerHeight ? rect.bottom : rect.top - height)) + 'px';
+    menu.querySelector('[aria-checked="true"]')?.focus({preventScroll: true});
 }
+
+async function selectTaskChoice(button, kind, value) {
+    closeTaskChoice(true);
+    if (value === button.dataset.value || taskChoiceSaving.has(button.dataset.id)) return;
+    if (kind === 'status' && value === 'DONE' && !window.confirm('Отметить задачу как выполненную?')) return;
+    if (kind === 'status' && value === 'DELEGATED' && !button.dataset.assignee) {
+        showTodayChoiceError(button, 'Для статуса DELEGATED укажите исполнителя в редакторе задачи.');
+        return;
+    }
+    taskChoiceSaving.add(button.dataset.id);
+    document.querySelectorAll('.task-row[data-id="' + button.dataset.id + '"] button[aria-haspopup="menu"]').forEach(el => el.disabled = true);
+    try {
+        const payload = kind === 'priority'
+            ? {priority: value, assignedPersonId: button.dataset.assignee ? Number(button.dataset.assignee) : null}
+            : {status: value};
+        await window.LeaderUiApi.request('/api/tasks/' + button.dataset.id + (kind === 'status' ? '/status' : ''), {
+            method: kind === 'status' ? 'PATCH' : 'PUT',
+            headers: {'Content-Type': 'application/json'}, body: JSON.stringify(payload)
+        });
+        reloadTodayKeepingFilters();
+    } catch (error) {
+        showTodayChoiceError(button, 'Не удалось сохранить изменение. Повторите попытку.');
+        taskChoiceSaving.delete(button.dataset.id);
+        document.querySelectorAll('.task-row[data-id="' + button.dataset.id + '"] button[aria-haspopup="menu"]').forEach(el => el.disabled = false);
+        button.focus();
+    }
+}
+
+function showTodayChoiceError(button, message) {
+    document.querySelectorAll('.task-choice-error').forEach(el => el.remove());
+    const alert = document.createElement('div');
+    alert.className = 'alert alert-danger task-choice-error mb-1';
+    alert.setAttribute('role', 'alert');
+    alert.textContent = message;
+    button.closest('.task-row').after(alert);
+}
+
+document.addEventListener('click', event => {
+    if (taskChoiceMenu && !taskChoiceMenu.contains(event.target) && !taskChoiceTrigger.contains(event.target)) closeTaskChoice();
+});
+document.addEventListener('keydown', event => {
+    if (!taskChoiceMenu) return;
+    if (event.key === 'Escape') { event.preventDefault(); closeTaskChoice(true); }
+    else if (event.key === 'ArrowDown' || event.key === 'ArrowUp' || event.key === 'Home' || event.key === 'End') {
+        event.preventDefault();
+        const options = Array.from(taskChoiceMenu.querySelectorAll('button'));
+        const index = options.indexOf(document.activeElement);
+        const next = event.key === 'Home' ? 0 : event.key === 'End' ? options.length - 1 :
+            (index + (event.key === 'ArrowDown' ? 1 : -1) + options.length) % options.length;
+        options[next].focus();
+    } else if (event.key === 'Tab') closeTaskChoice();
+});
+window.addEventListener('wheel', () => closeTaskChoice(), {passive: true});
+window.addEventListener('touchmove', () => closeTaskChoice(), {passive: true});
+window.addEventListener('resize', () => closeTaskChoice());
 
 function toggleDone(btn) {
     const isDone = btn.dataset.status === 'DONE';
@@ -1119,24 +1204,6 @@ async function moveOverdueTasksToToday() {
         if (button) {
             button.disabled = false;
         }
-    }
-}
-
-function nextTaskStatus(status) {
-    switch (status) {
-        case 'TODO':
-            return 'RESEARCH';
-        case 'RESEARCH':
-            return 'IN_PROGRESS';
-        case 'IN_PROGRESS':
-            return 'DELEGATED';
-        case 'DELEGATED':
-            return 'BLOCKED';
-        case 'BLOCKED':
-            return 'TODO';
-        case 'DONE':
-        default:
-            return 'TODO';
     }
 }
 
